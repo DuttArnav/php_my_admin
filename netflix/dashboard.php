@@ -1,14 +1,18 @@
 <?php
 session_start();
-$user_id = isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0;
-if (!$user_id) { header('Location: index.php'); exit; }
+// Protect dashboard - force login
+if (!isset($_SESSION['user_id'])) {
+    header('Location: index.php');
+    exit;
+}
+$user_id = (int)$_SESSION['user_id'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NETFLICK – Recommendations</title>
+<title>NETFLICK - Recommendations</title>
 <meta name="description" content="Mood-based movie recommendations.">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,7 +24,7 @@ if (!$user_id) { header('Location: index.php'); exit; }
   <div class="navbar-right">
     <div class="nav-avatar" id="nav-avatar" style="background:#555">?</div>
     <span class="nav-name" id="nav-name">Loading...</span>
-    <button class="nav-back" onclick="location.href='index.php'">Switch Profile</button>
+    <button class="nav-back" onclick="logout()">Logout</button>
   </div>
 </nav>
 
@@ -91,6 +95,15 @@ var currentMood = null;
 var watchedSet = {};  // stores imdb_ids that are already watched
 
 var MOOD_EMOJI = { happy:'Happy', sad:'Sad', excited:'Excited', relaxed:'Relaxed', thrilled:'Thrilled' };
+
+// Logout function
+function logout() {
+    fetch('api.php?action=logout')
+    .then(function(r) { return r.json(); })
+    .then(function() {
+        window.location.href = 'index.php';
+    });
+}
 
 // Load user info and watch history when page loads
 window.onload = function() {

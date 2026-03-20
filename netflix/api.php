@@ -8,14 +8,64 @@ $action = $_REQUEST['action'] ?? '';
 
 switch ($action) {
 
-    // --- Get all 5 users ---
-    case 'get_users':
+    // --- Login ---
+    case 'login':
+        $data = json_decode(file_get_contents('php://input'), true);
+        $email = trim($data['email'] ?? '');
+        $pass  = $data['password'] ?? '';
+        if (!$email || !$pass) { echo json_encode(['error' => 'Email and password required']); break; }
+
         $con = getDB();
-        $res = mysqli_query($con, "SELECT id, name, avatar_color, avatar_letter FROM users ORDER BY id");
-        $users = [];
-        while ($row = mysqli_fetch_assoc($res)) $users[] = $row;
+        $e = mysqli_real_escape_string($con, $email);
+        $res = mysqli_query($con, "SELECT id, password FROM users WHERE email='$e' LIMIT 1");
+        if ($row = mysqli_fetch_assoc($res)) {
+            // Check password (handles seeded hashes or plain fallback if seeded wrong, but password_verify handles proper hashes)
+            if (password_verify($pass, $row['password'])) {
+                $_SESSION['user_id'] = $row['id'];
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['error' => 'Invalid password']);
+            }
+        } else {
+            echo json_encode(['error' => 'User not found']);
+        }
         mysqli_close($con);
-        echo json_encode(['success' => true, 'users' => $users]);
+        break;
+
+    // --- Register ---
+    case 'register':
+        $data = json_decode(file_get_contents('php://input'), true);
+        $name  = trim($data['name'] ?? '');
+        $email = trim($data['email'] ?? '');
+        $pass  = $data['password'] ?? '';
+        if (!$name || !$email || !$pass) { echo json_encode(['error' => 'All fields required']); break; }
+
+        $con = getDB();
+        $e = mysqli_real_escape_string($con, $email);
+        $res = mysqli_query($con, "SELECT id FROM users WHERE email='$e' LIMIT 1");
+        if (mysqli_num_rows($res) > 0) {
+            echo json_encode(['error' => 'Email already registered']);
+            mysqli_close($con);
+            break;
+        }
+
+        $n = mysqli_real_escape_string($con, $name);
+        $p = mysqli_real_escape_string($con, password_hash($pass, PASSWORD_DEFAULT));
+        $colors = ['#E50914', '#0080FF', '#00C873', '#FF8C00', '#9B59B6'];
+        $c = $colors[array_rand($colors)];
+        $l = strtoupper(substr($name, 0, 1));
+
+        mysqli_query($con, "INSERT INTO users (name, email, password, avatar_color, avatar_letter) VALUES ('$n', '$e', '$p', '$c', '$l')");
+        $_SESSION['user_id'] = mysqli_insert_id($con);
+        
+        echo json_encode(['success' => true]);
+        mysqli_close($con);
+        break;
+
+    // --- Logout ---
+    case 'logout':
+        session_destroy();
+        echo json_encode(['success' => true]);
         break;
 
     // --- Get mood-based recommendations (excluding watched) ---
